@@ -1,0 +1,76 @@
+{
+  "version": "2.0",
+  "lastUpdated": "2026-03-25T09:15:56.922Z",
+  "activeFeatures": [
+    "scrapers"
+  ],
+  "primaryFeature": "scrapers",
+  "features": {
+    "scrapers": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-03-25T09:06:18.935Z",
+        "lastUpdated": "2026-03-25T09:13:38.305Z"
+      }
+    }
+  },
+  "pipeline": {
+    "currentPhase": 1,
+    "level": "Dynamic",
+    "phaseHistory": []
+  },
+  "session": {
+    "startedAt": "2026-03-25T09:06:18.934Z",
+    "onboardingCompleted": false,
+    "lastActivity": "2026-03-25T09:15:56.922Z"
+  },
+  "history": [
+    {
+      "timestamp": "2026-03-25T09:06:18.935Z",
+      "feature": "scrapers",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-03-25T09:06:23.412Z",
+      "feature": "scrapers",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-03-25T09:06:27.679Z",
+      "feature": "scrapers",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-03-25T09:06:32.409Z",
+      "feature": "scrapers",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-03-25T09:11:25.721Z",
+      "feature": "scrapers",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-03-25T09:11:31.733Z",
+      "feature": "scrapers",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-03-25T09:13:38.305Z",
+      "feature": "scrapers",
+      "phase": "do",
+      "action": "updated"
+    }
+  ]
+}

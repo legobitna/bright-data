@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>검색 결과 — FlightDeal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+  <!-- 헤더 -->
+  <header class="bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center gap-4">
+      <a href="/" class="text-indigo-600 hover:text-indigo-800 font-semibold text-sm flex items-center gap-1">
+        ← 뒤로
+      </a>
+      <div class="flex items-center gap-2 text-gray-700 font-semibold text-sm">
+        <span id="headerFrom" class="text-indigo-600">-</span>
+        <span>✈️</span>
+        <span id="headerTo" class="text-indigo-600">-</span>
+        <span class="text-gray-400 font-normal">|</span>
+        <span id="headerDate" class="text-gray-500 font-normal">-</span>
+        <span class="text-gray-400 font-normal">·</span>
+        <span id="headerPax" class="text-gray-500 font-normal">-</span>
+      </div>
+      <a href="/" class="ml-auto text-xs text-gray-400 hover:text-indigo-600 transition-colors">다시 검색</a>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-6">
+
+    <!-- 로딩 / 최저가 배너 -->
+    <div id="statusBanner" class="mb-6">
+      <!-- 로딩 중 -->
+      <div id="loadingBanner" class="bg-white rounded-2xl shadow p-5">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-sm font-semibold text-gray-600">가격 수집 중...</span>
+          <span id="progressText" class="text-xs text-gray-400">0 / 4 사이트 완료</span>
+        </div>
+        <div class="w-full bg-gray-100 rounded-full h-2">
+          <div id="progressBar" class="bg-indigo-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div class="flex gap-2 mt-3 flex-wrap" id="siteStatusList">
+          <span class="site-badge pending">Google Flights</span>
+          <span class="site-badge pending">네이버 항공</span>
+          <span class="site-badge pending">Kayak</span>
+          <span class="site-badge pending">Skyscanner</span>
+        </div>
+      </div>
+
+      <!-- 최저가 배너 (숨김 → 결과 도착 시 표시) -->
+      <div id="lowestBanner" class="hidden bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl shadow-lg p-5 mt-4">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <p class="text-xs font-semibold opacity-80 uppercase tracking-wide mb-1">🏆 현재 최저가</p>
+            <p id="lowestPrice" class="text-3xl font-black">-</p>
+            <p id="lowestSite" class="text-sm opacity-90 mt-0.5">-</p>
+          </div>
+          <a id="lowestLink" href="#" target="_blank" rel="noopener noreferrer"
+             class="px-5 py-2.5 bg-white text-indigo-700 font-bold rounded-xl text-sm hover:bg-indigo-50 transition-colors">
+            바로 예약하기 →
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 결과 테이블 -->
+    <div class="bg-white rounded-2xl shadow overflow-hidden">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-100 text-xs text-gray-400 font-semibold uppercase tracking-wide">
+            <th class="px-4 py-3 text-left">순위</th>
+            <th class="px-4 py-3 text-left">사이트</th>
+            <th class="px-4 py-3 text-right">가격</th>
+            <th class="px-4 py-3 text-left hidden sm:table-cell">항공사</th>
+            <th class="px-4 py-3 text-left hidden md:table-cell">출발 / 도착</th>
+            <th class="px-4 py-3 text-left hidden md:table-cell">소요시간</th>
+            <th class="px-4 py-3 text-center"></th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody">
+          <!-- 스켈레톤 로딩 -->
+          <tr class="skeleton-row">
+            <td colspan="7" class="px-4 py-8 text-center text-gray-300 text-sm">검색 중입니다...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 에러 섹션 -->
+    <div id="errorsSection" class="hidden mt-4">
+      <div class="bg-orange-50 border border-orange-100 rounded-2xl p-4">
+        <p class="text-xs font-semibold text-orange-600 uppercase tracking-wide mb-2">수집 실패 사이트</p>
+        <div id="errorsList" class="flex flex-wrap gap-2"></div>
+      </div>
+    </div>
+
+    <!-- 주의 문구 -->
+    <p class="text-center text-xs text-gray-400 mt-6">
+      ※ 가격은 실시간 수집 기준이며 변동될 수 있습니다. 실제 예약 전 해당 사이트에서 재확인하세요.
+    </p>
+  </main>
+
+  <script>
+    const SITE_LOGOS = {
+      'Google Flights': '🔍',
+      '네이버 항공': '🟢',
+      'Kayak': '🧳',
+      'Skyscanner': '🔵',
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const from = params.get('from') || '';
+    const to = params.get('to') || '';
+    const date = params.get('date') || '';
+    const passengers = params.get('passengers') || '1';
+
+    // 헤더 정보 표시
+    document.getElementById('headerFrom').textContent = from;
+    document.getElementById('headerTo').textContent = to;
+    document.getElementById('headerDate').textContent = date;
+    document.getElementById('headerPax').textContent = `${passengers}명`;
+    document.title = `${from} → ${to} | FlightDeal`;
+
+    let completedCount = 0;
+    const totalSites = 4;
+    let currentResults = [];
+    let currentLowest = null;
+
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const resultsBody = document.getElementById('resultsBody');
+    const loadingBanner = document.getElementById('loadingBanner');
+    const lowestBanner = document.getElementById('lowestBanner');
+    const errorsSection = document.getElementById('errorsSection');
+    const errorsList = document.getElementById('errorsList');
+    const siteStatusList = document.getElementById('siteStatusList');
+
+    function updateProgress() {
+      completedCount++;
+      const pct = Math.round((completedCount / totalSites) * 100);
+      progressBar.style.width = `${pct}%`;
+      progressText.textContent = `${completedCount} / ${totalSites} 사이트 완료`;
+    }
+
+    function updateSiteStatus(siteName, status) {
+      const badges = siteStatusList.querySelectorAll('.site-badge');
+      badges.forEach((b) => {
+        if (b.textContent === siteName) {
+          b.className = `site-badge ${status}`;
+        }
+      });
+    }
+
+    function renderResultRow(data, rank) {
+      const logo = SITE_LOGOS[data.site] || '✈️';
+      const isLowest = rank === 1;
+      const priceClass = isLowest ? 'text-indigo-700 font-black text-lg' : 'text-gray-800 font-bold';
+
+      const tr = document.createElement('tr');
+      tr.className = `result-row border-b border-gray-50 hover:bg-gray-50 transition-colors ${isLowest ? 'bg-indigo-50/30' : ''}`;
+      tr.innerHTML = `
+        <td class="px-4 py-4">
+          <span class="${isLowest ? 'rank-badge-first' : 'rank-badge'}">${rank}</span>
+          ${isLowest ? '<span class="ml-1 text-xs">🏆</span>' : ''}
+        </td>
+        <td class="px-4 py-4">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">${logo}</span>
+            <span class="font-semibold text-gray-700">${data.site}</span>
+          </div>
+        </td>
+        <td class="px-4 py-4 text-right">
+          <span class="${priceClass}">${data.priceDisplay || '가격 없음'}</span>
+        </td>
+        <td class="px-4 py-4 hidden sm:table-cell text-gray-600">${data.airline || '-'}</td>
+        <td class="px-4 py-4 hidden md:table-cell text-gray-600">
+          ${data.departureTime !== '-' ? `<span class="font-medium">${data.departureTime}</span> → ${data.arrivalTime}` : '-'}
+        </td>
+        <td class="px-4 py-4 hidden md:table-cell text-gray-500">${data.duration || '-'}</td>
+        <td class="px-4 py-4 text-center">
+          ${data.url ? `<a href="${data.url}" target="_blank" rel="noopener noreferrer"
+            class="inline-block px-3 py-1.5 text-xs font-semibold text-indigo-600 border border-indigo-200 rounded-lg hover:bg-indigo-600 hover:text-white transition-all">
+            예약 →
+          </a>` : ''}
+        </td>
+      `;
+      return tr;
+    }
+
+    function reRenderResults() {
+      // 가격 기준 정렬 후 재렌더
+      const sorted = [...currentResults]
+        .filter((r) => r.price != null)
+        .sort((a, b) => a.price - b.price);
+
+      resultsBody.innerHTML = '';
+
+      if (sorted.length === 0) {
+        resultsBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-gray-300">아직 결과가 없습니다...</td></tr>`;
+        return;
+      }
+
+      sorted.forEach((r, i) => {
+        resultsBody.appendChild(renderResultRow(r, i + 1));
+      });
+
+      // 최저가 배너 업데이트
+      const lowest = sorted[0];
+      if (lowest) {
+        document.getElementById('lowestPrice').textContent = lowest.priceDisplay || '가격 없음';
+        document.getElementById('lowestSite').textContent = lowest.site;
+        if (lowest.url) document.getElementById('lowestLink').href = lowest.url;
+        lowestBanner.classList.remove('hidden');
+      }
+    }
+
+    function addError(data) {
+      errorsSection.classList.remove('hidden');
+      const badge = document.createElement('span');
+      badge.className = 'px-3 py-1 text-xs bg-orange-100 text-orange-600 rounded-full font-medium';
+      badge.textContent = `${data.site}: ${data.error || '수집 실패'}`;
+      errorsList.appendChild(badge);
+    }
+
+    // SSE 연결
+    const searchParams = new URLSearchParams({ from, to, date, passengers });
+    const evtSource = new EventSource(`/api/search/stream?${searchParams.toString()}`);
+
+    evtSource.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+
+      if (msg.type === 'start') {
+        resultsBody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-gray-400 text-sm">수집 중...</td></tr>`;
+      }
+
+      if (msg.type === 'result') {
+        updateProgress();
+        updateSiteStatus(msg.data.site, 'success');
+        currentResults.push(msg.data);
+        reRenderResults();
+      }
+
+      if (msg.type === 'error') {
+        updateProgress();
+        updateSiteStatus(msg.data.site, 'fail');
+        addError(msg.data);
+      }
+
+      if (msg.type === 'done') {
+        loadingBanner.innerHTML = `
+          <div class="flex items-center gap-2 text-green-600 font-semibold text-sm">
+            <span>✅</span>
+            <span>수집 완료 — ${currentResults.length}개 사이트에서 데이터를 가져왔습니다</span>
+          </div>
+        `;
+
+        if (msg.sortedResults && msg.sortedResults.length > 0) {
+          currentResults = msg.sortedResults;
+          reRenderResults();
+        }
+
+        evtSource.close();
+      }
+
+      if (msg.type === 'fatal' || msg.type === 'error' && msg.error) {
+        loadingBanner.innerHTML = `
+          <div class="flex items-center gap-2 text-red-500 font-semibold text-sm">
+            <span>❌</span>
+            <span>${msg.error || '검색 중 오류가 발생했습니다.'}</span>
+          </div>
+        `;
+        resultsBody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-red-400">${msg.error || '오류 발생'}</td></tr>`;
+        evtSource.close();
+      }
+    };
+
+    evtSource.onerror = () => {
+      evtSource.close();
+      if (currentResults.length === 0) {
+        loadingBanner.innerHTML = `
+          <div class="flex items-center gap-2 text-red-500 font-semibold text-sm">
+            <span>❌</span>
+            <span>서버와 연결이 끊어졌습니다. 잠시 후 다시 시도해주세요.</span>
+          </div>
+        `;
+      }
+    };
+  </script>
+</body>
+</html>

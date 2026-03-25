@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlightDeal — 항공권 최저가 비교기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="bg-gradient-to-br from-sky-50 to-indigo-100 min-h-screen flex items-center justify-center px-4 py-12">
+
+  <div class="w-full max-w-2xl">
+    <!-- 헤더 -->
+    <div class="text-center mb-10">
+      <div class="text-5xl mb-3">✈️</div>
+      <h1 class="text-4xl font-extrabold text-indigo-700 tracking-tight">FlightDeal</h1>
+      <p class="mt-2 text-gray-500 text-lg">항공권 최저가를 한번에 비교하세요</p>
+      <p class="mt-1 text-xs text-gray-400">Google Flights · 네이버 항공 · Kayak · Skyscanner 동시 수집</p>
+    </div>
+
+    <!-- 검색 폼 -->
+    <div class="bg-white rounded-3xl shadow-xl p-8">
+      <form id="searchForm" onsubmit="handleSearch(event)">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+          <!-- 출발지 -->
+          <div class="relative">
+            <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wide">출발지</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-indigo-400 text-lg">🛫</span>
+              <input
+                type="text"
+                id="fromInput"
+                placeholder="서울, ICN, GMP..."
+                class="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 text-gray-700"
+                autocomplete="off"
+                required
+              />
+              <div id="fromSuggestions" class="suggestion-box hidden"></div>
+            </div>
+          </div>
+
+          <!-- 도착지 -->
+          <div class="relative">
+            <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wide">도착지</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-indigo-400 text-lg">🛬</span>
+              <input
+                type="text"
+                id="toInput"
+                placeholder="도쿄, NRT, HND..."
+                class="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 text-gray-700"
+                autocomplete="off"
+                required
+              />
+              <div id="toSuggestions" class="suggestion-box hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+          <!-- 출발일 -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wide">출발일</label>
+            <input
+              type="date"
+              id="dateInput"
+              class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 text-gray-700"
+              required
+            />
+          </div>
+
+          <!-- 인원수 -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wide">인원수</label>
+            <select
+              id="passengersInput"
+              class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 text-gray-700 bg-white"
+            >
+              <option value="1">1명</option>
+              <option value="2">2명</option>
+              <option value="3">3명</option>
+              <option value="4">4명</option>
+              <option value="5">5명</option>
+              <option value="6">6명</option>
+              <option value="7">7명</option>
+              <option value="8">8명</option>
+              <option value="9">9명</option>
+            </select>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-lg rounded-2xl transition-all duration-200 shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+        >
+          <span>🔍</span>
+          <span>최저가 검색하기</span>
+        </button>
+      </form>
+
+      <!-- 인기 노선 -->
+      <div class="mt-6 pt-6 border-t border-gray-100">
+        <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide mb-3">인기 노선</p>
+        <div class="flex flex-wrap gap-2" id="popularRoutes">
+          <!-- JS로 렌더링 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 면책 고지 -->
+    <p class="text-center text-xs text-gray-400 mt-6">
+      ⚠️ 이 서비스는 교육/데모 목적으로 제작되었습니다. 가격은 실시간 수집이며 실제 예약 전 확인이 필요합니다.
+    </p>
+  </div>
+
+  <script>
+    const AIRPORT_MAP = {
+      '서울': ['ICN', 'GMP'], '인천': ['ICN'], '김포': ['GMP'], '부산': ['PUS'],
+      '제주': ['CJU'], '대구': ['TAE'], '도쿄': ['NRT', 'HND'], '나리타': ['NRT'],
+      '하네다': ['HND'], '오사카': ['KIX', 'ITM'], '삿포로': ['CTS'], '후쿠오카': ['FUK'],
+      '나고야': ['NGO'], '방콕': ['BKK', 'DMK'], '싱가포르': ['SIN'], '발리': ['DPS'],
+      '세부': ['CEB'], '다낭': ['DAD'], '호치민': ['SGN'], '하노이': ['HAN'],
+      '쿠알라룸푸르': ['KUL'], '마닐라': ['MNL'], '베이징': ['PEK', 'PKX'],
+      '상하이': ['PVG', 'SHA'], '홍콩': ['HKG'], '뉴욕': ['JFK', 'EWR', 'LGA'],
+      '로스앤젤레스': ['LAX'], '샌프란시스코': ['SFO'], '런던': ['LHR', 'LGW'],
+      '파리': ['CDG', 'ORY'], '프랑크푸르트': ['FRA'],
+    };
+
+    const POPULAR_ROUTES = [
+      { from: '서울', to: '도쿄', label: '서울 → 도쿄' },
+      { from: '서울', to: '오사카', label: '서울 → 오사카' },
+      { from: '서울', to: '방콕', label: '서울 → 방콕' },
+      { from: '서울', to: '싱가포르', label: '서울 → 싱가포르' },
+      { from: '서울', to: '홍콩', label: '서울 → 홍콩' },
+      { from: '서울', to: '후쿠오카', label: '서울 → 후쿠오카' },
+    ];
+
+    // 오늘 이후 날짜만 선택 가능
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    document.getElementById('dateInput').min = `${yyyy}-${mm}-${dd}`;
+
+    // 기본 날짜: 30일 후
+    const future = new Date();
+    future.setDate(future.getDate() + 30);
+    const fy = future.getFullYear();
+    const fm = String(future.getMonth() + 1).padStart(2, '0');
+    const fd = String(future.getDate()).padStart(2, '0');
+    document.getElementById('dateInput').value = `${fy}-${fm}-${fd}`;
+
+    // 인기 노선 버튼 렌더링
+    const routesContainer = document.getElementById('popularRoutes');
+    POPULAR_ROUTES.forEach(({ from, to, label }) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.className =
+        'px-3 py-1.5 text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-medium rounded-full transition-colors border border-indigo-100';
+      btn.onclick = () => {
+        document.getElementById('fromInput').value = from;
+        document.getElementById('toInput').value = to;
+      };
+      routesContainer.appendChild(btn);
+    });
+
+    // 자동완성
+    function setupAutocomplete(inputId, suggestionsId) {
+      const input = document.getElementById(inputId);
+      const box = document.getElementById(suggestionsId);
+
+      input.addEventListener('input', () => {
+        const val = input.value.trim().toLowerCase();
+        box.innerHTML = '';
+        if (!val) { box.classList.add('hidden'); return; }
+
+        const matches = Object.entries(AIRPORT_MAP).filter(([city, codes]) =>
+          city.includes(val) ||
+          codes.some((c) => c.toLowerCase().includes(val))
+        );
+
+        if (matches.length === 0) { box.classList.add('hidden'); return; }
+
+        matches.slice(0, 6).forEach(([city, codes]) => {
+          const item = document.createElement('div');
+          item.className = 'suggestion-item';
+          item.innerHTML = `<span class="font-medium">${city}</span> <span class="text-xs text-gray-400">${codes.join(', ')}</span>`;
+          item.onclick = () => {
+            input.value = city;
+            box.classList.add('hidden');
+          };
+          box.appendChild(item);
+        });
+
+        box.classList.remove('hidden');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!input.contains(e.target) && !box.contains(e.target)) {
+          box.classList.add('hidden');
+        }
+      });
+    }
+
+    setupAutocomplete('fromInput', 'fromSuggestions');
+    setupAutocomplete('toInput', 'toSuggestions');
+
+    function handleSearch(e) {
+      e.preventDefault();
+      const from = document.getElementById('fromInput').value.trim();
+      const to = document.getElementById('toInput').value.trim();
+      const date = document.getElementById('dateInput').value;
+      const passengers = document.getElementById('passengersInput').value;
+
+      const params = new URLSearchParams({ from, to, date, passengers });
+      window.location.href = `/results.html?${params.toString()}`;
+    }
+  </script>
+</body>
+</html>
